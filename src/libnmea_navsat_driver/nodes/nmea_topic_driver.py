@@ -44,7 +44,7 @@ def nmea_sentence_callback(nmea_sentence, driver):
         driver.add_sentence(nmea_sentence.sentence, frame_id=nmea_sentence.header.frame_id,
                             timestamp=nmea_sentence.header.stamp)
     except ValueError as e:
-        rclpy.get_logger().warn(
+        driver.get_logger().warning(
             "Value error, likely due to missing fields in the NMEA message. Error was: %s. "
             "Please report this issue at github.com/ros-drivers/nmea_navsat_driver, including a bag file with "
             "the NMEA sentences that caused it." % e)
