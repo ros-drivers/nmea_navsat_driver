@@ -28,7 +28,7 @@ def main(args=None):
         gnss_port = driver.declare_parameter('port', 9001).value
         buffer_size = driver.declare_parameter('buffer_size', 4096).value
     except KeyError as e:
-        driver.get_logger().err("Parameter %s not found" % e)
+        driver.get_logger().error("Parameter %s not found" % e)
         sys.exit(1)
 
     frame_id = driver.get_frame_id()
@@ -68,9 +68,9 @@ def main(args=None):
                         if driver.add_sentence(data, frame_id):
                             driver.get_logger().info("Received sentence: %s" % data)
                         else:
-                            driver.get_logger().warn("Error with sentence: %s" % data)
+                            driver.get_logger().warning("Error with sentence: %s" % data)
                     except ValueError as e:
-                        driver.get_logger().warn(
+                        driver.get_logger().warning(
                             "Value error, likely due to missing fields in the NMEA message. "
                             "Error was: %s. Please report this issue to me. " % e)
 
