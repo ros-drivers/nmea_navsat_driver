@@ -86,7 +86,7 @@ def main(args=None):
                     start = line.find(b'$')
                     if start > 0:
                         if not prefix_warned:
-                            driver.get_logger().warn(
+                            driver.get_logger().warning(
                                 "Ignoring %r in front of the '$' of NMEA sentences. "
                                 "Further prefixes are not logged." % line[:start])
                             prefix_warned = True
@@ -95,13 +95,13 @@ def main(args=None):
                     try:
                         sentence = line.decode("ascii")
                     except UnicodeDecodeError:
-                        driver.get_logger().warn("Dropped an NMEA sentence that is not ASCII: %r" % line)
+                        driver.get_logger().warning("Dropped an NMEA sentence that is not ASCII: %r" % line)
                         continue
 
                     try:
                         driver.add_sentence(sentence, frame_id)
                     except ValueError as e:
-                        driver.get_logger().warn(
+                        driver.get_logger().warning(
                             "Value error, likely due to missing fields in the NMEA message. "
                             "Error was: %s. Please report this issue at github.com/ros-drivers/nmea_navsat_driver, "
                             "including a bag file with the NMEA sentences that caused it." % e)
