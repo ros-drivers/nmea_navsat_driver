@@ -1,188 +1,166 @@
-## Overview
+# nmea_navsat_driver
 
-This package provides a ROS interface for GPS devices that output
-compatible NMEA sentences. See the
-[GPSD documentation of NMEA sentences](http://www.catb.org/gpsd/NMEA.html)
-for details on the raw format. Of the thousands of NMEA-compatible GPS
-devices, we are compiling a list of
-[devices known to be supported](#supportedhardware).
+Use this ROS 1 package to bring GNSS data into a robot over serial, UDP, or
+a ROS topic. For ROS 2, see the [ros2 branch](https://github.com/ros-drivers/nmea_navsat_driver/tree/ros2).
 
-This package is compatible with the
-[geographic_info](https://index.ros.org/p/geographic_info) project as
-well as any other nodes that support
-[sensor_msgs/msg/NavSatFix](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/NavSatFix.html)
-and/or
-[sensor_msgs/msg/TimeReference](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/TimeReference.html).
+## Choose a node
 
-No C++ or Python API is provided, only a ROS API.
-
-This package replaces the
-[nmea_gps_driver](https://index.ros.org/p/nmea_gps_driver) package
-present in Fuerte and Groovy.
-
-## Sample Usage
-
-To get up and running quickly, you can use the following command to
-start outputting your GPS data onto ROS topics. This assumes your GPS is
-outputting GGA NMEA sentences, is connected to `/dev/ttyUSB0` and is
-communicating at 38400 baud.
-
-
-
-```
-$ rosrun nmea_navsat_driver nmea_serial_driver _port:=/dev/ttyUSB0 _baud:=38400
-```
-
-
-
-## Roadmap
-
-- Add support for additional NMEA sentences beyond GSA, RMC and GGA.
-  Specific requests for support of individual sentences should be filed
-  as enhancement tickets.
-- Add sentence synchronization. Currently, there is little or no
-  buffering, which prevents the driver from using multiple types of
-  sentences to generate one cycle of topic outputs.
-
-## Nodes
-
-### nmea_topic_driver
-
-NMEA GPS Topic driver node. Reads NMEA sentences from a ROS topic
-instead of directly from e.g. a serial port.
-
-#### Subscribed Topics
-
-- `nmea_sentence`
-  ([nmea_msgs/msg/Sentence](https://docs.ros.org/en/rolling/p/nmea_msgs/msg/Sentence.html)):
-  NMEA sentences, 1 per message. The header.stamp should correspond to
-  the time that the message was read from the device for accurate
-  time_reference output. The header.frame_id on the messages on this
-  topic will be used when setting frame_id on the output messages. These
-  sentences do not have to be checksummed or otherwise validated before
-  reaching the driver.
-
-#### Published Topics
-
-- `fix`
-  ([sensor_msgs/msg/NavSatFix](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/NavSatFix.html)):
-  GPS position fix reported by the device. This will be published with
-  whatever positional and status data was available even if the device
-  doesn't have a valid fix. Invalid fields may contain !NaNs.
-- `vel`
-  ([geometry_msgs/msg/TwistStamped](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/TwistStamped.html)):
-  Velocity output from the GPS device. Only published when the device
-  outputs valid velocity information. The driver does not calculate the
-  velocity based on only position fixes.
-- `time_reference`
-  ([sensor_msgs/msg/TimeReference](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/TimeReference.html)):
-  The timestamp from the GPS device is used as the `time_ref`.
-
-#### Parameters
-
-- `~time_ref_source` (`string`, default: `<the value of ~frame_id>`):
-  The value to use as the source in the
-  [sensor_msgs/msg/TimeReference messages](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/TimeReference messages.html).
-- `~useRMC` (`bool`, default: `False`): Whether to generate position
-  fixes from GGA sentences or RMC sentences. If `True`, fixes will be
-  generated from RMC. If `False`, fixes will be generated based on the
-  GGA sentences. Using GGA sentences allows for approximated covariance
-  output while RMC provides velocity information.
+| Input | Node | Output |
+| --- | --- | --- |
+| A receiver on a serial port | [`nmea_serial_driver`](#nmea_serial_driver) | Position, velocity, heading, and time |
+| A receiver sending UDP datagrams | [`nmea_socket_driver`](#nmea_socket_driver) | Position, velocity, heading, and time |
+| A recorded bag or an existing `nmea_sentence` publisher | [`nmea_topic_driver`](#nmea_topic_driver) | Position, velocity, heading, and time |
+| A serial receiver whose raw data you want to record | [`nmea_topic_serial_reader`](#nmea_topic_serial_reader) | Raw NMEA sentences |
 
 ### nmea_serial_driver
 
-NMEA GPS Serial driver node. Replaces nmea_gps_driver.py to reduce
-naming conflicts and use new common parsing+driver backend.
+Connect the receiver and source your ROS workspace. Set the serial port and
+baud rate to match the receiver, then check the fix with `rostopic echo /fix`.
 
-#### Published Topics
+```bash
+roslaunch nmea_navsat_driver nmea_serial_driver.launch port:=/dev/ttyUSB0 baud:=38400
+```
 
-- `fix`
-  ([sensor_msgs/msg/NavSatFix](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/NavSatFix.html)):
-  GPS position fix reported by the device. This will be published with
-  whatever positional and status data was available even if the device
-  doesn't have a valid fix. Invalid fields may contain !NaNs.
-- `vel`
-  ([geometry_msgs/msg/TwistStamped](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/TwistStamped.html)):
-  Velocity output from the GPS device. Only published when the device
-  outputs valid velocity information. The driver does not calculate the
-  velocity based on only position fixes.
-- `time_reference`
-  ([sensor_msgs/msg/TimeReference](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/TimeReference.html)):
-  The timestamp from the GPS device is used as the `time_ref`.
+| Private parameter | Default | Description |
+| --- | --- | --- |
+| `~port` | `/dev/ttyUSB0` | Serial device path |
+| `~baud` | `4800` | Serial baud rate |
+| `~frame_id` | `gps` | Receiver frame. ROS adds `tf_prefix` when configured. |
 
-#### Parameters
+The node also takes the [shared driver parameters](#shared-driver-parameters).
+If the receiver sends RMC for position, pass `useRMC:=true` to the launch file.
 
-- `~port` (`string`, default: `/dev/ttyUSB0`): The device path
-- `~baud` (`int`, default: `4800`): The baud rate to receive NMEA data.
-- `~frame_id` (`string`, default: `gps`): The `frame_id` for the
-  header of the
-  [sensor_msgs/msg/NavSatFix](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/NavSatFix.html)
-  and
-  [geometry_msgs/msg/TwistStamped](https://docs.ros.org/en/rolling/p/geometry_msgs/msg/TwistStamped.html)
-  output messages. Will be resolved with `tf_prefix` if defined.
-- `~time_ref_source` (`string`, default: `<the value of ~frame_id>`):
-  The value to use as the source in the
-  [sensor_msgs/msg/TimeReference messages](https://docs.ros.org/en/rolling/p/sensor_msgs/msg/TimeReference messages.html).
-- `~useRMC` (`bool`, default: `False`): Whether to generate position
-  fixes from GGA sentences or RMC sentences. If `True`, fixes will be
-  generated from RMC. If `False`, fixes will be generated based on the
-  GGA sentences. Using GGA sentences allows for approximated covariance
-  output while RMC provides velocity information.
+### nmea_socket_driver
+
+Configure the receiver to send UDP datagrams to this host. Each datagram can
+contain one or more ASCII NMEA sentences separated by newlines.
+
+```bash
+rosrun nmea_navsat_driver nmea_socket_driver _port:=10110
+```
+
+| Private parameter | Default | Description |
+| --- | --- | --- |
+| `~ip` | `0.0.0.0` | Local IPv4 bind address |
+| `~port` | `10110` | Local UDP port |
+| `~timeout_sec` | `2` | Maximum wait for data before checking for shutdown, in seconds |
+| `~frame_id` | `gps` | Receiver frame. ROS adds `tf_prefix` when configured. |
+
+The node also takes the [shared driver parameters](#shared-driver-parameters).
+
+### nmea_topic_driver
+
+Start this node to decode data replayed from a bag or received from a ROS
+publisher.
+
+```bash
+rosrun nmea_navsat_driver nmea_topic_driver
+```
+
+| Subscribed topic | Message type | Description |
+| --- | --- | --- |
+| `nmea_sentence` | `nmea_msgs/Sentence` | One NMEA sentence per message. The node uses the incoming frame ID and stamp, with current ROS time as a fallback for a zero stamp. |
+
+The node takes the [shared driver parameters](#shared-driver-parameters).
+It obtains the receiver frame from the message header.
 
 ### nmea_topic_serial_reader
 
-Reads NMEA sentences from the specified serial port and publishes them
-to a ROS topic. This is a simple front-end for use with
-nmea_topic_driver.py
+Use this node to publish and record the raw stream. You can run
+`nmea_topic_driver` alongside it to decode the stream through ROS while
+the serial reader owns the port.
 
-#### Published Topics
+```bash
+rosrun nmea_navsat_driver nmea_topic_serial_reader _port:=/dev/ttyUSB0 _baud:=38400
+```
 
-- `nmea_sentence`
-  ([nmea_msgs/msg/Sentence](https://docs.ros.org/en/rolling/p/nmea_msgs/msg/Sentence.html)):
-  A single time-stamped NMEA sentence captured from the serial device
+| Private parameter | Default | Description |
+| --- | --- | --- |
+| `~port` | `/dev/ttyUSB0` | Serial device path |
+| `~baud` | `4800` | Serial baud rate |
+| `~frame_id` | `gps` | Receiver frame in the outgoing header. ROS adds `tf_prefix` when configured. |
 
-#### Parameters
+The reader publishes one `nmea_msgs/Sentence` on `nmea_sentence` for each
+ASCII line it reads, stamped with the ROS reception time.
 
-- `~port` (`string`, default: `/dev/ttyUSB0`): The device path
-- `~baud` (`int`, default: `4800`): The baud rate to receive NMEA data.
-- `~frame_id` (`string`, default: `gps`): The `frame_id` for the
-  header of the
-  [nmea_msgs/msg/Sentence](https://docs.ros.org/en/rolling/p/nmea_msgs/msg/Sentence.html)
-  and output message. Will be resolved with `tf_prefix` if defined.
+## Supported NMEA sentences
+
+The three decoding nodes check the checksum before parsing. Supported sentence prefixes are
+`$GP`, `$GN`, `$GL`, and `$IN`.
+For example, `$GNGGA` contains a GGA sentence.
+
+| Sentence | How the driver uses it |
+| --- | --- |
+| GGA | Provides the default position fix, with altitude above the ellipsoid. The driver estimates covariance from horizontal dilution of precision (HDOP) and position error estimates. |
+| GST | Supplies the standard deviations used for subsequent GGA fixes. |
+| RMC | Provides velocity when valid. With `~useRMC` enabled, it also provides the position fix. RMC fixes have `NaN` altitude and unknown position covariance. |
+| VTG | Provides velocity in GGA mode after a valid GGA fix. |
+| HDT | Provides true heading in degrees. The driver publishes a quaternion for nonzero headings. |
+
+## Topics published by the decoding nodes
+
+These topics are relative to the node namespace. Check `fix.status.status`
+before using a position fix.
+
+| Topic | ROS 1 message | Source |
+| --- | --- | --- |
+| `fix` | `sensor_msgs/NavSatFix` | GGA by default, or RMC with `~useRMC` |
+| `vel` | `geometry_msgs/TwistStamped` | Valid RMC, or VTG with a valid GGA fix in GGA mode |
+| `heading` | `geometry_msgs/QuaternionStamped` | HDT |
+| `time_reference` | `sensor_msgs/TimeReference` | Valid UTC time from the selected position sentence, when `~use_GNSS_time` is disabled |
+
+## Shared driver parameters
+
+These private parameters apply to `nmea_serial_driver`, `nmea_socket_driver`,
+and `nmea_topic_driver`.
+
+| Private parameter | Default | Description |
+| --- | --- | --- |
+| `~useRMC` | `False` | Use RMC position fixes and disable GGA and VTG processing when enabled. |
+| `~use_GNSS_time` | `False` | Stamp fixes with GNSS time and omit the `time_reference` topic. Velocity and heading use reception time. |
+| `~time_ref_source` | Receiver frame ID | Source field in `time_reference`. The serial launch file sets it to `gps` by default. |
+| `~epe_quality0` | `1000000` | Estimated position error in meters for an invalid or unknown GGA fix quality |
+| `~epe_quality1` | `4.0` | Estimated position error for standard positioning |
+| `~epe_quality2` | `0.1` | Estimated position error for differential GPS |
+| `~epe_quality4` | `0.02` | Estimated position error for fixed RTK |
+| `~epe_quality5` | `4.0` | Estimated position error for float RTK |
+| `~epe_quality9` | `3.0` | Estimated position error for a WAAS fix |
+
+The position error defaults are used when a receiver estimate is unavailable.
+
+## Try a fix without a receiver
+
+Start `roscore` and `nmea_topic_driver`. With only this driver publishing
+`/fix`, run `rostopic echo -n 1 /fix` in one terminal. In another terminal,
+publish a GGA sentence from the [test log](test/logs/nmea.log).
+
+```bash
+rostopic pub -1 /nmea_sentence nmea_msgs/Sentence '{header: {frame_id: gps}, sentence: "$GNGGA,092542.00,4846.4008666,N,00854.7249096,E,4,12,0.47,419.166,M,47.535,M,0.0,0000*66"}'
+```
+
+The fix should have a latitude of about 48.77335 degrees and a frame ID of
+`gps`.
+
+## Receiver reports
+
+These reports cover specific configurations. Check which sentences are
+enabled on your receiver.
+
+| Receiver | Reported use |
+| --- | --- |
+| Venus634LPx | GGA and RMC, SBAS |
+| Garmin GPS 18x | GGA and RMC, SBAS |
+| Septentrio mosaic-X5 | [GGA and RMC setup](https://msadowski.github.io/rtk-plug-n-play-with-septentrio/), SBAS |
+| u-blox C94-M8P | [Covariance estimation tests](https://github.com/ros-drivers/nmea_navsat_driver/pull/46) |
+| GlobalSat BU-353S4 | [Handling serial decoding errors at startup](https://github.com/ros-drivers/nmea_navsat_driver/pull/116) |
 
 ## Troubleshooting
 
-If you are using this package for the first time and encountering
-problems you should first check that the package installed correctly and
-in the right location. Then consult
-[ROS/Troubleshooting](ROS/Troubleshooting), [FAQ](FAQ) and
-<http://answers.ros.org/questions/> to see if a solution has already
-been identified for your problem.
-
-If you are having trouble with nmea_serial_driver and connecting to a
-serial port, ensure that the user has permission to access the port by
-checking to see if the user is part of the "dialout" group. See
-[here](http://answers.ros.org/question/231957/connection-issue-using-nmea_serial_driver/?answer=231961#post-id-231961)
-for more information.
-
-## Report a Bug
-
-## SupportedHardware
-
-### Supported GPS Devices
-
-These GPS devices have been tested with the ROS
-nmea_navsat_driver.
-
-*Please help by adding devices you have tried and the results obtained.
-Only include sentences used by the driver as configured when you
-reported your results. Not all devices output all supported sentences
-properly.*
-
-  -- ------------ -- ----------------------------------------------------------------------------------------------------------------- -- ------ -- -------------------------------- -- ------------------- -- ------------------------------------------------------------------------------------ --
-     make            model                                                                                                                NMEA      available compatible sentences      SBAS/GBAS support      comments                                                                             
-                                                                                                                                                                                                                                                                                                    
-     Venus           [Venus634LPx](http://www.sparkfun.com/products/9133)                                                                 Yes       GGA, GSA, RMC                       SBAS                   works                                                                                
-     Garmin          [GPS 18x](https://buy.garmin.com/en-US/US/oem/sensors-and-boards/gps-18x-oem/prod27594.html)                         Yes       GGA, GSA, RMC                       SBAS                   works                                                                                
-     Septentrio      [mosaic-x5](https://www.septentrio.com/en/products/gnss-receivers/rover-base-receivers/receivers-module/mosaic)      Yes       GGA, GSA, RMC                       SBAS                   works see [this blog](https://msadowski.github.io/rtk-plug-n-play-with-septentrio)   
-  -- ------------ -- ----------------------------------------------------------------------------------------------------------------- -- ------ -- -------------------------------- -- ------------------- -- ------------------------------------------------------------------------------------ --
+- If the serial port fails to open, check the device path, access permissions
+  (often the `dialout` group on Linux), and whether another process has it open.
+- If no fixes arrive, check the baud rate, sentence prefix, checksum, and selected
+  fix sentence. Use `rostopic echo /nmea_sentence` with the serial reader
+  to inspect the raw data.
+- When [reporting an issue](https://github.com/ros-drivers/nmea_navsat_driver/issues),
+  include the node, ROS distribution, receiver model, parameters, and a
+  sample sentence that reproduces the problem. NMEA logs can reveal locations.
