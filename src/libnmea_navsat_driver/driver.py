@@ -120,7 +120,7 @@ class Ros2NMEADriver(Node):
             # WAAS
             9: [
                 self.default_epe_quality9,
-                NavSatStatus.STATUS_GBAS_FIX,
+                NavSatStatus.STATUS_SBAS_FIX,
                 NavSatFix.COVARIANCE_TYPE_APPROXIMATED
             ]
         }
