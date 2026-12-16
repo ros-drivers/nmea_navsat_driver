@@ -22,6 +22,7 @@ setup(
                       'pyserial',
                       'numpy',
                       'pyyaml'],
+    extras_require={'test': ['pytest']},
     author='Eric Perko',
     maintainer='Ed Venator',
     keywords=['ROS2'],
