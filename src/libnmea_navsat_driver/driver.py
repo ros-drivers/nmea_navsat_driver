@@ -224,6 +224,13 @@ class Ros2NMEADriver(Node):
         elif 'RMC' in parsed_sentence:
             data = parsed_sentence['RMC']
 
+            if self.use_GNSS_time:
+                if math.isnan(data['utc_time'][0]):
+                    self.get_logger().warning("Time in the NMEA sentence is NOT valid")
+                    return False
+                current_fix.header.stamp = rclpy.time.Time(
+                    seconds=data['utc_time'][0], nanoseconds=data['utc_time'][1]).to_msg()
+
             # Only publish a fix from RMC if the use_RMC flag is set.
             if self.use_RMC:
                 if data['fix_valid']:
