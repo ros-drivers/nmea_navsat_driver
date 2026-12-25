@@ -129,8 +129,8 @@ class Ros2NMEADriver(Node):
     # nmea_string
     def add_sentence(self, nmea_string, frame_id, timestamp=None):
         if not check_nmea_checksum(nmea_string):
-            self.get_logger().warn("Received a sentence with an invalid checksum. " +
-                                   "Sentence was: %s" % nmea_string)
+            self.get_logger().warning("Received a sentence with an invalid checksum. " +
+                                      "Sentence was: %s" % nmea_string)
             return False
 
         parsed_sentence = parser.parse_nmea_sentence(nmea_string)

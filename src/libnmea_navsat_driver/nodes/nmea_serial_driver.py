@@ -57,7 +57,7 @@ def main(args=None):
                         data = data.decode("utf-8")
                     driver.add_sentence(data, frame_id)
                 except ValueError as e:
-                    driver.get_logger().warn(
+                    driver.get_logger().warning(
                         "Value error, likely due to missing fields in the NMEA message. Error was: %s. "
                         "Please report this issue at github.com/ros-drivers/nmea_navsat_driver, including a bag file "
                         "with the NMEA sentences that caused it." % e)
