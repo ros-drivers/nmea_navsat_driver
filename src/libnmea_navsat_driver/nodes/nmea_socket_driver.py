@@ -57,8 +57,6 @@ def main(args=None):
         " Using parameters ip {} port {} buffer_size {} timeout_sec {}"
         .format(local_ip, local_port, buffer_size, timeout))
 
-    prefix_warned = False
-
     # Connection-loop: connect and keep receiving. If receiving fails, reconnect
     while rclpy.ok():
         try:
@@ -85,11 +83,10 @@ def main(args=None):
                     # its NMEA prefix option unset sends "(null)$GPGGA,...".
                     start = line.find(b'$')
                     if start > 0:
-                        if not prefix_warned:
-                            driver.get_logger().warning(
-                                "Ignoring %r in front of the '$' of NMEA sentences. "
-                                "Further prefixes are not logged." % line[:start])
-                            prefix_warned = True
+                        driver.get_logger().warning(
+                            "Ignoring %r in front of the '$' of NMEA sentences. "
+                            "Further prefixes are not logged." % line[:start],
+                            once=True)
                         line = line[start:]
 
                     try:
