@@ -78,12 +78,25 @@ def main(args=None):
                 data, remote_address = socket_.recvfrom(buffer_size)
 
                 # Split the datagram into individual NMEA sentences
-                data_list = data.decode("ascii").splitlines()
-
-                for data in data_list:
+                for line in data.splitlines():
+                    # Some senders put text in front of the '$', e.g. a Teltonika router with
+                    # its NMEA prefix option unset sends "(null)$GPGGA,...".
+                    start = line.find(b'$')
+                    if start > 0:
+                        driver.get_logger().warning(
+                            "Ignoring %r in front of the '$' of NMEA sentences. "
+                            "Further prefixes are not logged." % line[:start],
+                            once=True)
+                        line = line[start:]
 
                     try:
-                        driver.add_sentence(data, frame_id)
+                        sentence = line.decode("ascii")
+                    except UnicodeDecodeError:
+                        driver.get_logger().warning("Dropped an NMEA sentence that is not ASCII: %r" % line)
+                        continue
+
+                    try:
+                        driver.add_sentence(sentence, frame_id)
                     except ValueError as e:
                         driver.get_logger().warning(
                             "Value error, likely due to missing fields in the NMEA message. "
