@@ -169,10 +169,7 @@ class Ros2NMEADriver(Node):
             default_epe = gps_qual[0]
             current_fix.status.status = gps_qual[1]
             current_fix.position_covariance_type = gps_qual[2]
-            if current_fix.status.status > 0:
-                self.valid_fix = True
-            else:
-                self.valid_fix = False
+            self.valid_fix = current_fix.status.status >= NavSatStatus.STATUS_FIX
 
             current_fix.status.service = NavSatStatus.SERVICE_GPS
             latitude = data['latitude']
@@ -271,7 +268,7 @@ class Ros2NMEADriver(Node):
             self.alt_std_dev = data['alt_std_dev']
         elif 'HDT' in parsed_sentence:
             data = parsed_sentence['HDT']
-            if data['heading']:
+            if math.isfinite(data['heading']):
                 current_heading = QuaternionStamped()
                 current_heading.header.stamp = current_time
                 current_heading.header.frame_id = frame_id
